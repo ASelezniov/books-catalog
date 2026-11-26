@@ -139,6 +139,15 @@ curl -X POST http://localhost:8000/api/books \
   -d '{"title": "Новая книга", "publication_year": 2024, "author_ids": [1]}'
 ```
 
+### Архитектура: роутеры → сервисы → репозитории
+
+Код разбит на слои: **роутеры** (только HTTP: приём параметров, коды ответов) →
+**сервисы** (бизнес-правила, транзакции, доменные ошибки) → **репозитории**
+(запросы SQLAlchemy, без бизнес-логики). Сервисы не зависят от FastAPI: они бросают
+`NotFoundError` / `ConflictError` / `BusinessRuleError`, а централизованный обработчик
+в `app/main.py` отображает их в HTTP 404 / 409 / 422. Сервисный слой покрыт отдельными
+тестами (`tests/test_services.py`).
+
 ### Пагинация, N+1 и атомарность
 
 - Все списки отдают страницы (`page`/`size`) и общее число записей.
@@ -159,9 +168,10 @@ python -m app.seed --reset   # очистить таблицы и заполни
 
 ## Тесты
 
-43 теста: CRUD всех сущностей, пагинация/поиск/фильтры/сортировка, HTTP-статусы, средний
-рейтинг и отдельные проверки ограничений **на уровне самой БД** (CHECK, UNIQUE, FK, RESTRICT,
-CASCADE) сырыми SQL-запросами в обход API.
+52 теста: CRUD всех сущностей, пагинация/поиск/фильтры/сортировка, HTTP-статусы, средний
+рейтинг, сервисный слой напрямую (бизнес-правила и доменные ошибки) и отдельные проверки
+ограничений **на уровне самой БД** (CHECK, UNIQUE, FK, RESTRICT, CASCADE) сырыми
+SQL-запросами в обход API.
 
 ```bash
 docker compose up -d db      # нужен PostgreSQL (локально или в CI)
@@ -206,17 +216,20 @@ docker run -d -p 8000:8000 \
 
 ```
 app/
-  main.py            # сборка FastAPI, раздача статики
+  main.py            # сборка FastAPI, раздача статики, маппинг доменных ошибок в HTTP
   config.py          # настройки из переменных окружения
   db.py              # engine, сессии, базовый класс моделей
-  deps.py            # зависимость DbSession (Annotated)
+  deps.py            # DI: сессия БД и сервисы (Annotated)
+  exceptions.py      # доменные ошибки: NotFoundError, ConflictError, BusinessRuleError
   models/            # SQLAlchemy-модели: Author, Book, Review
   schemas/           # Pydantic-схемы запросов/ответов, Page[T]
-  routers/           # эндпоинты: books, authors, reviews
+  repositories/      # доступ к данным: запросы SQLAlchemy
+  services/          # бизнес-правила и транзакции
+  routers/           # тонкие HTTP-эндпоинты: books, authors, reviews
   seed.py            # заполнение тестовыми данными
   static/            # веб-интерфейс (HTML/CSS/JS)
 alembic/versions/    # версионные миграции (0001–0003)
-tests/               # pytest: API + ограничения БД
+tests/               # pytest: API, сервисы, ограничения БД
 .github/workflows/   # ci.yml, cd.yml
 Dockerfile           # образ приложения (миграции при старте)
 docker-compose.yml   # PostgreSQL + приложение
