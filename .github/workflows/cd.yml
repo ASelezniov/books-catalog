@@ -1,0 +1,75 @@
+name: CD
+
+# Запускается после успешного CI на ветке main (т.е. при слиянии в основную ветку).
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - name: Получение кода
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Настройка Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Вход в GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Теги образа
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - name: Сборка и публикация релиз-артефакта (Docker-образ)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Публикация GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAG="v$(date -u +%Y.%m.%d)-run${GITHUB_RUN_NUMBER}"
+          cat > release-notes.md <<EOF
+          Релиз приложения «Каталог книг».
+
+          - Релиз-артефакт: Docker-образ \`${IMAGE}:sha-${HEAD_SHA:0:7}\` (также \`${IMAGE}:latest\`)
+          - Коммит: ${HEAD_SHA}
+          - Схема БД применяется автоматически при старте контейнера (\`alembic upgrade head\`).
+
+          Запуск релиза:
+          \`\`\`bash
+          docker run -d -p 8000:8000 \\
+            -e DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME" \\
+            ${IMAGE}:latest
+          \`\`\`
+          EOF
+          gh release create "$TAG" \
+            --target "$HEAD_SHA" \
+            --title "Релиз $TAG" \
+            --notes-file release-notes.md
