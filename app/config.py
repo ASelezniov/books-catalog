@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     database_url: str = "postgresql+psycopg://books:books@localhost:5432/books_catalog"
+    log_level: str = "INFO"
+    sql_echo: bool = False
 
 
 settings = Settings()

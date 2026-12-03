@@ -177,9 +177,9 @@ python -m app.seed --reset   # очистить таблицы и заполни
 
 ## Тесты
 
-52 теста: CRUD всех сущностей, пагинация/поиск/фильтры/сортировка, HTTP-статусы, средний
-рейтинг, сервисный слой напрямую (бизнес-правила и доменные ошибки) и отдельные проверки
-ограничений **на уровне самой БД** (CHECK, UNIQUE, FK, RESTRICT, CASCADE) сырыми
+56 тестов: CRUD всех сущностей, пагинация/поиск/фильтры/сортировка, HTTP-статусы, средний
+рейтинг, сервисный слой напрямую (бизнес-правила и доменные ошибки), логирование и отдельные
+проверки ограничений **на уровне самой БД** (CHECK, UNIQUE, FK, RESTRICT, CASCADE) сырыми
 SQL-запросами в обход API.
 
 ```bash
@@ -190,6 +190,22 @@ pytest tests -v
 Тесты автоматически создают базу `books_catalog_test`, накатывают на неё миграции и изолируют
 каждый тест транзакцией с откатом. В CI используется service-контейнер `postgres:16` — тот же
 тип СУБД, что и в продакшене.
+
+## Логирование
+
+Логи пишутся в консоль (stdout) — их собирает Docker (`docker compose logs -f app`).
+Формат: `время уровень логгер: сообщение`.
+
+Что логируется:
+
+- запуск/остановка приложения (lifespan) и HTTP-доступы (uvicorn access log);
+- изменения данных в сервисах — INFO: «Книга создана: id=… title=…», «Автор удалён: id=…» и т. п.;
+- доменные ошибки — WARNING с методом, путём и статусом:
+  `GET /api/books/999999 -> 404: Книга не найдена`;
+- SQL-запросы SQLAlchemy — при `SQL_ECHO=true` (режим отладки).
+
+Настройка через переменные окружения: `LOG_LEVEL` (DEBUG/INFO/WARNING/ERROR, по умолчанию
+INFO) и `SQL_ECHO` (по умолчанию false). Секреты (пароли, строки подключения) в логи не пишутся.
 
 ## CI/CD
 
@@ -220,6 +236,8 @@ docker run -d -p 8000:8000 \
 |---|---|---|
 | `DATABASE_URL` | Подключение приложения (SQLAlchemy + psycopg3) | `postgresql+psycopg://books:books@localhost:5432/books_catalog` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Параметры контейнера PostgreSQL в docker compose | `books` / `books` / `books_catalog` |
+| `LOG_LEVEL` | Уровень логирования приложения | `INFO` |
+| `SQL_ECHO` | Логировать SQL-запросы SQLAlchemy | `false` |
 
 ## Структура проекта
 
@@ -230,6 +248,7 @@ app/
   db.py              # engine, сессии, базовый класс моделей
   deps.py            # DI: сессия БД и сервисы (Annotated)
   exceptions.py      # доменные ошибки: NotFoundError, ConflictError, BusinessRuleError
+  logging_config.py  # настройка логирования (консоль, уровень из LOG_LEVEL)
   models/            # SQLAlchemy-модели: Author, Book, Review
   schemas/           # Pydantic-схемы запросов/ответов, Page[T]
   repositories/      # доступ к данным: запросы SQLAlchemy

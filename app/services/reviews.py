@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy.orm import Session
 
 from app.exceptions import NotFoundError
@@ -8,6 +10,8 @@ from app.repositories.books import BookRepository
 from app.repositories.reviews import ReviewRepository
 from app.schemas.common import Page
 from app.schemas.review import ReviewCreate, ReviewRead, ReviewUpdate
+
+logger = logging.getLogger(__name__)
 
 
 class ReviewService:
@@ -39,6 +43,9 @@ class ReviewService:
         self.repo.add(review)
         self.db.commit()
         self.db.refresh(review)
+        logger.info(
+            "Рецензия создана: id=%s book_id=%s rating=%s", review.id, book_id, review.rating
+        )
         return ReviewRead.model_validate(review)
 
     def update(self, review_id: int, payload: ReviewUpdate) -> ReviewRead:
@@ -47,12 +54,14 @@ class ReviewService:
             setattr(review, field, value)
         self.db.commit()
         self.db.refresh(review)
+        logger.info("Рецензия обновлена: id=%s", review_id)
         return ReviewRead.model_validate(review)
 
     def delete(self, review_id: int) -> None:
         review = self._get(review_id)
         self.repo.delete(review)
         self.db.commit()
+        logger.info("Рецензия удалена: id=%s", review_id)
 
     def _get(self, review_id: int) -> Review:
         review = self.repo.get(review_id)

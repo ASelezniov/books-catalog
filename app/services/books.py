@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,8 @@ from app.repositories.books import BookRepository
 from app.schemas.author import AuthorRead
 from app.schemas.book import BookCreate, BookRead, BookUpdate
 from app.schemas.common import Page
+
+logger = logging.getLogger(__name__)
 
 
 class BookService:
@@ -65,6 +69,7 @@ class BookService:
         except IntegrityError as err:
             self.db.rollback()
             raise ConflictError("Книга с таким ISBN уже существует") from err
+        logger.info("Книга создана: id=%s title=%r", book.id, book.title)
         return self.get(book.id)
 
     def update(self, book_id: int, payload: BookUpdate) -> BookRead:
@@ -84,6 +89,7 @@ class BookService:
         except IntegrityError as err:
             self.db.rollback()
             raise ConflictError("Книга с таким ISBN уже существует") from err
+        logger.info("Книга обновлена: id=%s", book_id)
         return self.get(book_id)
 
     def delete(self, book_id: int) -> None:
@@ -92,6 +98,7 @@ class BookService:
             raise NotFoundError("Книга не найдена")
         self.repo.delete(book)
         self.db.commit()
+        logger.info("Книга удалена: id=%s (рецензии удалены каскадом)", book_id)
 
     def _load_authors(self, author_ids: list[int]) -> list[Author]:
         authors = self.authors.get_by_ids(author_ids)
