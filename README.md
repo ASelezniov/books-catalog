@@ -177,7 +177,7 @@ python -m app.seed --reset   # очистить таблицы и заполни
 
 ## Тесты
 
-56 тестов: CRUD всех сущностей, пагинация/поиск/фильтры/сортировка, HTTP-статусы, средний
+58 тестов: CRUD всех сущностей, пагинация/поиск/фильтры/сортировка, HTTP-статусы, средний
 рейтинг, сервисный слой напрямую (бизнес-правила и доменные ошибки), логирование и отдельные
 проверки ограничений **на уровне самой БД** (CHECK, UNIQUE, FK, RESTRICT, CASCADE) сырыми
 SQL-запросами в обход API.
@@ -193,8 +193,12 @@ pytest tests -v
 
 ## Логирование
 
-Логи пишутся в консоль (stdout) — их собирает Docker (`docker compose logs -f app`).
-Формат: `время уровень логгер: сообщение`.
+Логи пишутся в консоль (stdout) — их собирает Docker (`docker compose logs -f app`) —
+и параллельно в файл `logs/app.log` **с ротацией**: при достижении `LOG_FILE_MAX_BYTES`
+(по умолчанию 5 МБ) файл переименовывается в `app.log.1`, `app.log.2` …; хранится не более
+`LOG_FILE_BACKUP_COUNT` копий (по умолчанию 5). В Docker каталог `./logs` примонтирован
+в контейнер, поэтому файловые логи доступны на хосте. Пустое значение `LOG_FILE` отключает
+файловый лог. Формат: `время уровень логгер: сообщение`.
 
 Что логируется:
 
@@ -205,7 +209,8 @@ pytest tests -v
 - SQL-запросы SQLAlchemy — при `SQL_ECHO=true` (режим отладки).
 
 Настройка через переменные окружения: `LOG_LEVEL` (DEBUG/INFO/WARNING/ERROR, по умолчанию
-INFO) и `SQL_ECHO` (по умолчанию false). Секреты (пароли, строки подключения) в логи не пишутся.
+INFO), `SQL_ECHO` (по умолчанию false), `LOG_FILE`, `LOG_FILE_MAX_BYTES`,
+`LOG_FILE_BACKUP_COUNT`. Секреты (пароли, строки подключения) в логи не пишутся.
 
 ## CI/CD
 
@@ -238,6 +243,9 @@ docker run -d -p 8000:8000 \
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Параметры контейнера PostgreSQL в docker compose | `books` / `books` / `books_catalog` |
 | `LOG_LEVEL` | Уровень логирования приложения | `INFO` |
 | `SQL_ECHO` | Логировать SQL-запросы SQLAlchemy | `false` |
+| `LOG_FILE` | Файл лога с ротацией (пусто — отключить) | `logs/app.log` |
+| `LOG_FILE_MAX_BYTES` | Размер файла до ротации, байт | `5000000` |
+| `LOG_FILE_BACKUP_COUNT` | Число резервных копий лога | `5` |
 
 ## Структура проекта
 
@@ -248,7 +256,7 @@ app/
   db.py              # engine, сессии, базовый класс моделей
   deps.py            # DI: сессия БД и сервисы (Annotated)
   exceptions.py      # доменные ошибки: NotFoundError, ConflictError, BusinessRuleError
-  logging_config.py  # настройка логирования (консоль, уровень из LOG_LEVEL)
+  logging_config.py  # настройка логирования (консоль + файл с ротацией)
   models/            # SQLAlchemy-модели: Author, Book, Review
   schemas/           # Pydantic-схемы запросов/ответов, Page[T]
   repositories/      # доступ к данным: запросы SQLAlchemy

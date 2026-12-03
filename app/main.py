@@ -11,7 +11,12 @@ from app.exceptions import BusinessRuleError, ConflictError, DomainError, NotFou
 from app.logging_config import setup_logging
 from app.routers import authors, books, reviews
 
-setup_logging(settings.log_level)
+setup_logging(
+    settings.log_level,
+    log_file=settings.log_file,
+    max_bytes=settings.log_file_max_bytes,
+    backup_count=settings.log_file_backup_count,
+)
 logger = logging.getLogger(__name__)
 
 

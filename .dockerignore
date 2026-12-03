@@ -6,6 +6,7 @@ __pycache__/
 .env
 .pytest_cache/
 .ruff_cache/
+logs/
 tests/
 *.db
 *.sqlite3
