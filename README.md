@@ -1,9 +1,7 @@
 # 📚 Каталог книг
 
-[![CI](https://github.com/OWNER/books-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/books-catalog/actions/workflows/ci.yml)
-[![CD](https://github.com/OWNER/books-catalog/actions/workflows/cd.yml/badge.svg)](https://github.com/OWNER/books-catalog/actions/workflows/cd.yml)
-
-> После создания репозитория замените `OWNER` в ссылках и бейджах выше на ваш логин GitHub.
+[![CI](https://github.com/ASelezniov/books-catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/ASelezniov/books-catalog/actions/workflows/ci.yml)
+[![CD](https://github.com/ASelezniov/books-catalog/actions/workflows/cd.yml/badge.svg)](https://github.com/ASelezniov/books-catalog/actions/workflows/cd.yml)
 
 Веб-приложение «Каталог книг»: библиотека с рейтингами и рецензиями. Итоговый проект курса
 «Технологии разработки программного обеспечения».
@@ -219,7 +217,7 @@ INFO), `SQL_ECHO` (по умолчанию false), `LOG_FILE`, `LOG_FILE_MAX_BYT
   `alembic upgrade head` на **чистой** БД `postgres:16` (service-контейнер) → `pytest`.
 - **CD** (`.github/workflows/cd.yml`) — после успешного CI на ветке `main` (при слиянии в
   основную ветку): сборка Docker-образа → публикация релиз-артефакта в GHCR
-  (`ghcr.io/<owner>/books-catalog:latest` и `:sha-<коммит>`) → создание GitHub Release
+  (`ghcr.io/aselezniov/books-catalog:latest` и `:sha-<коммит>`) → создание GitHub Release
   с инструкцией по запуску. **Изменения схемы применяются при старте контейнера**:
   `CMD` Dockerfile выполняет `alembic upgrade head` перед запуском uvicorn.
 - **Секреты:** используется только встроенный `GITHUB_TOKEN` (защищённое хранилище GitHub
@@ -230,7 +228,7 @@ INFO), `SQL_ECHO` (по умолчанию false), `LOG_FILE`, `LOG_FILE_MAX_BYT
 ```bash
 docker run -d -p 8000:8000 \
   -e DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME" \
-  ghcr.io/<owner>/books-catalog:latest
+  ghcr.io/aselezniov/books-catalog:latest
 ```
 
 ## Конфигурация
